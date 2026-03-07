@@ -89,9 +89,43 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
             model: {
               type: "string",
               description:
-                "Model to use: 'grok-4' (default, best quality) or 'grok-3' (faster)",
-              enum: ["grok-4", "grok-3"],
+                "Model to use: 'grok-4' (default, fast) or 'grok-4-1' (advanced, latest)",
+              enum: ["grok-4", "grok-4-1"],
               default: "grok-4",
+            },
+          },
+          required: ["prompt"],
+        },
+      },
+      {
+        name: "generate_video",
+        description:
+          "Generate videos using Grok's video generation model (grok-imagine-video). Creates short videos from text descriptions. Note: generation takes 1-3 minutes.",
+        inputSchema: {
+          type: "object",
+          properties: {
+            prompt: {
+              type: "string",
+              description: "Detailed description of the video to generate",
+            },
+            duration: {
+              type: "number",
+              description: "Video duration in seconds (1-15, default: 5)",
+              minimum: 1,
+              maximum: 15,
+              default: 5,
+            },
+            aspect_ratio: {
+              type: "string",
+              description: "Aspect ratio (default: '16:9')",
+              enum: ["16:9", "9:16", "1:1"],
+              default: "16:9",
+            },
+            resolution: {
+              type: "string",
+              description: "Video resolution (default: '720p')",
+              enum: ["480p", "720p"],
+              default: "720p",
             },
           },
           required: ["prompt"],
@@ -132,7 +166,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
       const { prompt, context, model = "grok-4" } = args;
 
       // 모델 선택
-      const modelName = model === "grok-3" ? "grok-3-latest" : "grok-4-latest";
+      const modelName = model === "grok-4-1" ? "grok-4-1-fast-non-reasoning" : "grok-4-fast-non-reasoning";
 
       // 프롬프트 구성
       const messages = [
@@ -167,10 +201,77 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         content: [
           {
             type: "text",
-            text: `[Grok ${model === "grok-3" ? "3" : "4"}]\n\n${response}`,
+            text: `[Grok ${model === "grok-4-1" ? "4-1" : "4"}]\n\n${response}`,
           },
         ],
       };
+    }
+
+    if (name === "generate_video") {
+      const { prompt, duration = 5, aspect_ratio = "16:9", resolution = "720p" } = args;
+
+      const headers = {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${apiKey}`,
+      };
+
+      // 영상 생성 요청
+      const genResponse = await fetch("https://api.x.ai/v1/videos/generations", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          model: "grok-imagine-video",
+          prompt,
+          duration,
+          aspect_ratio,
+          resolution,
+        }),
+      });
+
+      if (!genResponse.ok) {
+        const err = await genResponse.text();
+        throw new Error(`Video generation request failed: ${err}`);
+      }
+
+      const { request_id } = await genResponse.json();
+
+      // 완료될 때까지 polling (최대 5분)
+      const maxWait = 300000;
+      const pollInterval = 5000;
+      const startTime = Date.now();
+
+      while (Date.now() - startTime < maxWait) {
+        await new Promise((r) => setTimeout(r, pollInterval));
+
+        const pollResponse = await fetch(
+          `https://api.x.ai/v1/videos/generations/${request_id}`,
+          { headers }
+        );
+
+        if (!pollResponse.ok) {
+          throw new Error(`Polling failed: ${pollResponse.statusText}`);
+        }
+
+        const result = await pollResponse.json();
+
+        if (result.status === "done") {
+          const videoUrl = result.video?.url || result.url;
+          return {
+            content: [
+              {
+                type: "text",
+                text: `[Grok Video Generation]\n\nPrompt: ${prompt}\nDuration: ${duration}s | Aspect ratio: ${aspect_ratio} | Resolution: ${resolution}\n\nVideo URL (temporary): ${videoUrl}`,
+              },
+            ],
+          };
+        }
+
+        if (result.status === "failed") {
+          throw new Error(`Video generation failed: ${result.error || "Unknown error"}`);
+        }
+      }
+
+      throw new Error("Video generation timed out after 5 minutes");
     }
 
     if (name === "generate_image") {
@@ -181,7 +282,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
 
       // Grok 이미지 생성 API 호출
       const imageResponse = await grok.images.generate({
-        model: "grok-2-image-1212",
+        model: "grok-imagine-image-pro",
         prompt: prompt,
         n: n,
       });
@@ -208,7 +309,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
       const content = [
         {
           type: "text",
-          text: `[Grok Image Generation]\n\nGenerated ${n} image${n > 1 ? "s" : ""} using grok-2-image-1212\n\nPrompt: ${prompt}\n\nSaved Images:`,
+          text: `[Grok Image Generation]\n\nGenerated ${n} image${n > 1 ? "s" : ""} using grok-imagine-image-pro\n\nPrompt: ${prompt}\n\nSaved Images:`,
         },
       ];
 
