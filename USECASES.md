@@ -8,8 +8,9 @@
 5. [유스케이스 3: 라이브러리 선택](#유스케이스-3-라이브러리-선택)
 6. [유스케이스 4: 브레인스토밍](#유스케이스-4-브레인스토밍)
 7. [유스케이스 5: 경쟁사 기술 분석](#유스케이스-5-경쟁사-기술-분석)
-8. [일일 루틴 예시](#일일-루틴-예시)
-9. [팁과 트릭](#팁과-트릭)
+8. [Imagine 도구 활용](#imagine-도구-활용)
+9. [일일 루틴 예시](#일일-루틴-예시)
+10. [팁과 트릭](#팁과-트릭)
 
 ---
 
@@ -631,6 +632,139 @@ ask_grok 도구로:
 
 ---
 
+## Imagine 도구 활용
+
+Grok Imagine API는 이미지/영상 생성과 편집을 위한 4가지 도구를 제공합니다.
+
+---
+
+### generate_image — 이미지 생성
+
+**언제 사용하나?**
+- 없던 이미지를 텍스트 설명으로 새로 만들 때
+- 아이디어 시각화, 목업, 일러스트레이션
+
+**예시 프롬프트:**
+```
+generate_image 도구로:
+
+prompt: "A minimalist flat design illustration of a Seoul cityscape at night,
+         neon lights reflecting on Han river, dark blue and purple palette"
+n: 2
+```
+
+**활용 사례:**
+- 프로젝트 목업용 히어로 이미지 생성
+- 프레젠테이션용 커스텀 일러스트
+- 소셜 미디어 콘텐츠 이미지
+
+---
+
+### edit_image — 이미지 편집/변환
+
+**언제 사용하나?**
+- 기존 이미지를 다른 스타일로 변환할 때
+- 여러 이미지를 합성하거나 요소를 추가/제거할 때
+- 최대 3개 이미지 동시 참조 가능
+
+**예시 프롬프트:**
+```
+edit_image 도구로:
+
+prompt: "Render this as a pencil sketch with detailed shading"
+image_urls: ["https://example.com/photo.jpg"]
+```
+
+```
+edit_image 도구로 (다중 이미지 합성):
+
+prompt: "Combine the subject from the first image with the background from
+         the second image, maintaining consistent lighting"
+image_urls: [
+  "https://example.com/person.jpg",
+  "https://example.com/background.jpg"
+]
+```
+
+**활용 사례:**
+- 제품 사진 스타일 변환 (사진 → 일러스트)
+- 인물 + 배경 합성
+- 레퍼런스 이미지 기반 새 이미지 생성
+
+---
+
+### generate_video — 텍스트→영상 생성
+
+**언제 사용하나?**
+- 텍스트 설명만으로 새 영상을 만들 때
+- 스톡 영상 대체, 광고 콘텐츠, 소셜 영상
+
+**예시 프롬프트:**
+```
+generate_video 도구로:
+
+prompt: "A drone shot slowly rising above cherry blossom trees in full bloom,
+         revealing a modern Korean city skyline, golden hour lighting"
+duration: 10
+aspect_ratio: "16:9"
+resolution: "720p"
+```
+
+**활용 사례:**
+- 앱/서비스 프로모션 영상
+- 배경 루프 영상
+- 콘셉트 시각화
+
+---
+
+### image_to_video — 이미지→영상 (애니메이션)
+
+**언제 사용하나?**
+- 기존 이미지(사진, 일러스트)에 동작을 추가할 때
+- 정지 이미지를 살아있는 장면으로 변환
+- 소셜 미디어용 애니메이션 콘텐츠
+
+**예시 프롬프트:**
+```
+image_to_video 도구로:
+
+prompt: "The waterfall crashes down with force, camera slowly pans out
+         to reveal the full landscape"
+image_url: "https://example.com/waterfall-still.jpg"
+duration: 8
+aspect_ratio: "16:9"
+```
+
+```
+image_to_video 도구로 (세로 영상):
+
+prompt: "Gentle wind blows through the subject's hair, subtle smile"
+image_url: "https://example.com/portrait.jpg"
+duration: 5
+aspect_ratio: "9:16"
+```
+
+**활용 사례:**
+- 제품 사진 → 인스타그램 릴스
+- 포트폴리오 정적 이미지 → 동적 쇼케이스
+- 여행 사진 → 시네마틱 영상
+
+---
+
+### Imagine 도구 선택 가이드
+
+```
+새 이미지가 필요한가?
+├── 참고 이미지 없음 → generate_image
+└── 기존 이미지 변형/합성 → edit_image
+
+영상이 필요한가?
+├── 텍스트 설명으로 새 영상 → generate_video
+└── 가진 이미지를 움직이게 → image_to_video
+```
+
+---
+
 ## 일일 루틴 예시
 
 ### 아침 루틴 (09:00-09:30) - 기술 트렌드 체크
@@ -729,13 +863,24 @@ X/Twitter와 공식 블로그 기반으로 조사해줘.
 
 ### 2. 모델 선택 전략
 
+#### 텍스트 모델
+
 | 작업 | 모델 | 이유 |
 |------|------|------|
-| 긴급 에러 | Grok-3 | 빠른 답변 (1-3초) |
-| 트렌드 리서치 | Grok-4 | 깊은 분석 필요 |
-| 간단한 검색 | Grok-3 | 충분히 정확 |
-| 브레인스토밍 | Grok-4 | 창의성 중요 |
-| 코드 리뷰 아이디어 | Grok-4 | 최신 베스트 프랙티스 |
+| 긴급 에러 해결 | grok-4.3 | 빠르고 정확한 답변 |
+| 트렌드 리서치 | grok-4.3 | 실시간 검색 + 깊은 분석 |
+| 브레인스토밍 | grok-4.3 | 창의적 아이디어 생성 |
+| 복잡한 추론 | grok-4.3-reasoning | 다단계 논리 분석 필요 시 |
+| 아키텍처 결정 | grok-4.3-reasoning | 트레이드오프 심층 분석 |
+
+#### Imagine 모델
+
+| 작업 | 도구 | 모델 | 이유 |
+|------|------|------|------|
+| 이미지 생성 | generate_image | grok-imagine-image-quality | 텍스트→이미지 |
+| 이미지 편집 | edit_image | grok-imagine-image-quality | 기존 이미지 변형/합성 |
+| 텍스트→영상 | generate_video | grok-imagine-video | 새 영상 생성 |
+| 이미지→영상 | image_to_video | grok-imagine-video | 정지 이미지 애니메이션 |
 
 ---
 
@@ -760,18 +905,19 @@ X/Twitter와 공식 블로그 기반으로 조사해줘.
 ### 4. 비용 최적화
 
 ```bash
-# Grok-3 우선 (저렴)
-일반 검색 → Grok-3
+# 텍스트 모델 (grok-4.3 단일화)
+일반 검색/브레인스토밍 → grok-4.3 (기본)
+복잡한 추론 필요 → grok-4.3-reasoning
 
-# Grok-4는 중요할 때
-아키텍처 결정
-라이브러리 선택
-브레인스토밍
+# Imagine 도구 선택
+새 이미지 생성 → generate_image
+기존 이미지 변형/스타일 변환 → edit_image
+텍스트 설명으로 영상 → generate_video
+사진을 영상으로 애니메이션 → image_to_video
 
-# 월 예상 비용
-Grok-3: 주 20회 → ~$1
-Grok-4: 주 5회 → ~$2
-합계: ~$3/월
+# grok-4.3 가격
+Input: $1.25/1M tokens
+Output: $2.50/1M tokens
 ```
 
 ---

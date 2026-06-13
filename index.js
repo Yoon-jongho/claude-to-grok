@@ -89,9 +89,9 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
             model: {
               type: "string",
               description:
-                "Model to use: 'grok-4' (default, fast) or 'grok-4-1' (advanced, latest)",
-              enum: ["grok-4", "grok-4-1"],
-              default: "grok-4",
+                "Model to use: 'grok-4.3' (default, flagship) or 'grok-4.3-reasoning' (with extended reasoning)",
+              enum: ["grok-4.3", "grok-4.3-reasoning"],
+              default: "grok-4.3",
             },
           },
           required: ["prompt"],
@@ -134,7 +134,7 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
       {
         name: "generate_image",
         description:
-          "Generate images using Grok's image generation model. Creates high-quality images based on text descriptions.",
+          "Generate new images from text prompts using Grok Imagine (grok-imagine-image-quality). Best for creating original artwork, illustrations, product mockups, and visual concepts from scratch.",
         inputSchema: {
           type: "object",
           properties: {
@@ -153,6 +153,61 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
           required: ["prompt"],
         },
       },
+      {
+        name: "edit_image",
+        description:
+          "Edit or transform images using Grok Imagine (grok-imagine-image-quality). Accepts 1-3 source images and applies changes based on text description. Use for style transfer, adding/removing elements, scene composition, or combining multiple subjects.",
+        inputSchema: {
+          type: "object",
+          properties: {
+            prompt: {
+              type: "string",
+              description: "Description of the desired edit or transformation",
+            },
+            image_urls: {
+              type: "array",
+              description:
+                "Array of 1-3 source image URLs or base64 data URIs (e.g. data:image/png;base64,...)",
+              items: { type: "string" },
+              minItems: 1,
+              maxItems: 3,
+            },
+          },
+          required: ["prompt", "image_urls"],
+        },
+      },
+      {
+        name: "image_to_video",
+        description:
+          "Animate a still image into a video using Grok Imagine (grok-imagine-video). The source image becomes the starting frame of the video. Best for adding motion to existing images, creating animated scenes, or bringing photos to life.",
+        inputSchema: {
+          type: "object",
+          properties: {
+            prompt: {
+              type: "string",
+              description: "Description of the motion or animation to apply to the image",
+            },
+            image_url: {
+              type: "string",
+              description: "URL of the source image to animate",
+            },
+            duration: {
+              type: "number",
+              description: "Video duration in seconds (1-15, default: 5)",
+              minimum: 1,
+              maximum: 15,
+              default: 5,
+            },
+            aspect_ratio: {
+              type: "string",
+              description: "Aspect ratio (default: '16:9')",
+              enum: ["16:9", "9:16", "1:1"],
+              default: "16:9",
+            },
+          },
+          required: ["prompt", "image_url"],
+        },
+      },
     ],
   };
 });
@@ -163,10 +218,10 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
 
   try {
     if (name === "ask_grok") {
-      const { prompt, context, model = "grok-4" } = args;
+      const { prompt, context, model = "grok-4.3" } = args;
 
       // 모델 선택
-      const modelName = model === "grok-4-1" ? "grok-4-1-fast-non-reasoning" : "grok-4-fast-non-reasoning";
+      const modelName = model === "grok-4.3-reasoning" ? "grok-4-fast-reasoning" : "grok-4.3";
 
       // 프롬프트 구성
       const messages = [
@@ -201,7 +256,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         content: [
           {
             type: "text",
-            text: `[Grok ${model === "grok-4-1" ? "4-1" : "4"}]\n\n${response}`,
+            text: `[Grok ${model === "grok-4.3-reasoning" ? "4.3 (Reasoning)" : "4.3"}]\n\n${response}`,
           },
         ],
       };
@@ -282,7 +337,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
 
       // Grok 이미지 생성 API 호출
       const imageResponse = await grok.images.generate({
-        model: "grok-imagine-image-pro",
+        model: "grok-imagine-image-quality",
         prompt: prompt,
         n: n,
       });
@@ -309,7 +364,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
       const content = [
         {
           type: "text",
-          text: `[Grok Image Generation]\n\nGenerated ${n} image${n > 1 ? "s" : ""} using grok-imagine-image-pro\n\nPrompt: ${prompt}\n\nSaved Images:`,
+          text: `[Grok Image Generation]\n\nGenerated ${n} image${n > 1 ? "s" : ""} using grok-imagine-image-quality\n\nPrompt: ${prompt}\n\nSaved Images:`,
         },
       ];
 
@@ -331,6 +386,139 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
       return {
         content: content,
       };
+    }
+
+    if (name === "edit_image") {
+      const { prompt, image_urls } = args;
+
+      const requestBody = {
+        model: "grok-imagine-image-quality",
+        prompt,
+      };
+
+      if (image_urls.length === 1) {
+        requestBody.image = { url: image_urls[0], type: "image_url" };
+      } else {
+        requestBody.images = image_urls.map((url) => ({ url, type: "image_url" }));
+      }
+
+      const editResponse = await fetch("https://api.x.ai/v1/images/edits", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${apiKey}`,
+        },
+        body: JSON.stringify(requestBody),
+      });
+
+      if (!editResponse.ok) {
+        const err = await editResponse.text();
+        throw new Error(`Image edit request failed: ${err}`);
+      }
+
+      const editData = await editResponse.json();
+      const resultUrls = editData.data.map((img) => img.url);
+
+      const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
+      const savedFiles = [];
+
+      for (let i = 0; i < resultUrls.length; i++) {
+        const filename = `grok_edit_${timestamp}_${i + 1}.jpeg`;
+        try {
+          const filePath = await downloadAndSaveImage(resultUrls[i], filename);
+          savedFiles.push({ url: resultUrls[i], path: filePath });
+        } catch (error) {
+          savedFiles.push({ url: resultUrls[i], path: null, error: error.message });
+        }
+      }
+
+      const content = [
+        {
+          type: "text",
+          text: `[Grok Image Edit]\n\nPrompt: ${prompt}\nSource images: ${image_urls.length}\n\nEdited Images:`,
+        },
+      ];
+
+      savedFiles.forEach((file, index) => {
+        if (file.path) {
+          content.push({
+            type: "text",
+            text: `\n${index + 1}. Saved to: ${file.path}\n   URL: ${file.url}`,
+          });
+        } else {
+          content.push({
+            type: "text",
+            text: `\n${index + 1}. Failed to save (${file.error})\n   URL: ${file.url}`,
+          });
+        }
+      });
+
+      return { content };
+    }
+
+    if (name === "image_to_video") {
+      const { prompt, image_url, duration = 5, aspect_ratio = "16:9" } = args;
+
+      const headers = {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${apiKey}`,
+      };
+
+      const genResponse = await fetch("https://api.x.ai/v1/videos/generations", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          model: "grok-imagine-video",
+          prompt,
+          image: { url: image_url },
+          duration,
+          aspect_ratio,
+        }),
+      });
+
+      if (!genResponse.ok) {
+        const err = await genResponse.text();
+        throw new Error(`Image-to-video request failed: ${err}`);
+      }
+
+      const { request_id } = await genResponse.json();
+
+      const maxWait = 300000;
+      const pollInterval = 5000;
+      const startTime = Date.now();
+
+      while (Date.now() - startTime < maxWait) {
+        await new Promise((r) => setTimeout(r, pollInterval));
+
+        const pollResponse = await fetch(
+          `https://api.x.ai/v1/videos/generations/${request_id}`,
+          { headers }
+        );
+
+        if (!pollResponse.ok) {
+          throw new Error(`Polling failed: ${pollResponse.statusText}`);
+        }
+
+        const result = await pollResponse.json();
+
+        if (result.status === "done") {
+          const videoUrl = result.video?.url || result.url;
+          return {
+            content: [
+              {
+                type: "text",
+                text: `[Grok Image-to-Video]\n\nSource image: ${image_url}\nPrompt: ${prompt}\nDuration: ${duration}s | Aspect ratio: ${aspect_ratio}\n\nVideo URL (temporary): ${videoUrl}`,
+              },
+            ],
+          };
+        }
+
+        if (result.status === "failed") {
+          throw new Error(`Video generation failed: ${result.error || "Unknown error"}`);
+        }
+      }
+
+      throw new Error("Image-to-video generation timed out after 5 minutes");
     }
 
     throw new Error(`Unknown tool: ${name}`);
