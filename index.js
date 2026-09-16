@@ -89,9 +89,9 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
             model: {
               type: "string",
               description:
-                "Model to use: 'grok-4.3' (default, flagship) or 'grok-4.3-reasoning' (with extended reasoning)",
-              enum: ["grok-4.3", "grok-4.3-reasoning"],
-              default: "grok-4.3",
+                "Model to use: 'grok-4.6' (default, flagship), 'grok-4.5' (previous flagship), 'grok-4.3' (1M context, cheaper), or 'grok-4.20-0309-reasoning' (extended reasoning)",
+              enum: ["grok-4.6", "grok-4.5", "grok-4.3", "grok-4.20-0309-reasoning"],
+              default: "grok-4.6",
             },
           },
           required: ["prompt"],
@@ -100,7 +100,7 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
       {
         name: "generate_video",
         description:
-          "Generate videos using Grok's video generation model (grok-imagine-video). Creates short videos from text descriptions. Note: generation takes 1-3 minutes.",
+          "Generate videos using Grok's video generation model (grok-imagine-video-1.5). Creates short videos from text descriptions. Note: generation takes 1-3 minutes.",
         inputSchema: {
           type: "object",
           properties: {
@@ -134,7 +134,7 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
       {
         name: "generate_image",
         description:
-          "Generate new images from text prompts using Grok Imagine (grok-imagine-image-quality). Best for creating original artwork, illustrations, product mockups, and visual concepts from scratch.",
+          "Generate new images from text prompts using Grok Imagine (grok-imagine-image-2.0). Best for creating original artwork, illustrations, product mockups, and visual concepts from scratch.",
         inputSchema: {
           type: "object",
           properties: {
@@ -156,7 +156,7 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
       {
         name: "edit_image",
         description:
-          "Edit or transform images using Grok Imagine (grok-imagine-image-quality). Accepts 1-3 source images and applies changes based on text description. Use for style transfer, adding/removing elements, scene composition, or combining multiple subjects.",
+          "Edit or transform images using Grok Imagine (grok-imagine-image-2.0). Accepts 1-3 source images and applies changes based on text description. Use for style transfer, adding/removing elements, scene composition, or combining multiple subjects.",
         inputSchema: {
           type: "object",
           properties: {
@@ -179,7 +179,7 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
       {
         name: "image_to_video",
         description:
-          "Animate a still image into a video using Grok Imagine (grok-imagine-video). The source image becomes the starting frame of the video. Best for adding motion to existing images, creating animated scenes, or bringing photos to life.",
+          "Animate a still image into a video using Grok Imagine (grok-imagine-video-1.5). The source image becomes the starting frame of the video. Best for adding motion to existing images, creating animated scenes, or bringing photos to life.",
         inputSchema: {
           type: "object",
           properties: {
@@ -218,10 +218,10 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
 
   try {
     if (name === "ask_grok") {
-      const { prompt, context, model = "grok-4.3" } = args;
+      const { prompt, context, model = "grok-4.6" } = args;
 
-      // 모델 선택
-      const modelName = model === "grok-4.3-reasoning" ? "grok-4-fast-reasoning" : "grok-4.3";
+      // 모델 선택 (API 모델명 그대로 사용)
+      const modelName = model;
 
       // 프롬프트 구성
       const messages = [
@@ -256,7 +256,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         content: [
           {
             type: "text",
-            text: `[Grok ${model === "grok-4.3-reasoning" ? "4.3 (Reasoning)" : "4.3"}]\n\n${response}`,
+            text: `[Grok ${model}]\n\n${response}`,
           },
         ],
       };
@@ -275,7 +275,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         method: "POST",
         headers,
         body: JSON.stringify({
-          model: "grok-imagine-video",
+          model: "grok-imagine-video-1.5",
           prompt,
           duration,
           aspect_ratio,
@@ -337,7 +337,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
 
       // Grok 이미지 생성 API 호출
       const imageResponse = await grok.images.generate({
-        model: "grok-imagine-image-quality",
+        model: "grok-imagine-image-2.0",
         prompt: prompt,
         n: n,
       });
@@ -364,7 +364,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
       const content = [
         {
           type: "text",
-          text: `[Grok Image Generation]\n\nGenerated ${n} image${n > 1 ? "s" : ""} using grok-imagine-image-quality\n\nPrompt: ${prompt}\n\nSaved Images:`,
+          text: `[Grok Image Generation]\n\nGenerated ${n} image${n > 1 ? "s" : ""} using grok-imagine-image-2.0\n\nPrompt: ${prompt}\n\nSaved Images:`,
         },
       ];
 
@@ -392,7 +392,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
       const { prompt, image_urls } = args;
 
       const requestBody = {
-        model: "grok-imagine-image-quality",
+        model: "grok-imagine-image-2.0",
         prompt,
       };
 
@@ -468,7 +468,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         method: "POST",
         headers,
         body: JSON.stringify({
-          model: "grok-imagine-video",
+          model: "grok-imagine-video-1.5",
           prompt,
           image: { url: image_url },
           duration,
