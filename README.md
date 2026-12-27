@@ -1,439 +1,299 @@
 # Claude-to-Grok MCP Server
 
-Claude Desktop에서 Grok AI를 MCP(Model Context Protocol) 서버로 사용하는 Agent-to-Agent 통합 프로젝트
+Claude에서 xAI Grok을 MCP(Model Context Protocol) 서버로 쓰는 Agent-to-Agent 통합 프로젝트 (v2.0.0)
 
 ## 🎯 프로젝트 목적
 
-- **Claude**: 메인 AI (일반 코딩, 디버깅, 파일 생성/수정)
-- **Grok**: 검색/브레인스토밍 전문 AI (실시간 웹/X 검색, 아이디어 생성, 최신 트렌드)
+- **Claude**: 메인 AI (코딩, 디버깅, 파일 작업)
+- **Grok**: 실시간 웹·X 검색, 멀티 에이전트 리서치, 이미지·영상 생성, 음성
 
-## ✨ 주요 기능
+## ✨ 도구 12개
 
-### `ask_grok` 도구
+| 분류 | 도구 | 모델 | 하는 일 |
+|---|---|---|---|
+| 텍스트 | `ask_grok` | grok-4.7 (기본) / 4.3 / build-0.1 / 4.6 | 실시간 웹·X 검색, 추론, 브레인스토밍, 코드 리뷰, 이미지 보고 답하기, JSON 구조화 출력 |
+| | `grok_deep_research` | grok-4.20-multi-agent | 에이전트 4명 또는 16명이 검색·교차 확인 후 리포트 작성 |
+| 가이드 | `grok_prompt_guide` | — (무료) | 공식 문서 기반 프롬프트·사용 가이드를 주제별로 반환 |
+| 이미지 | `generate_image` | grok-imagine-image-2.0 | 텍스트 → 이미지 1~10장, 1k/2k, quality low/medium |
+| | `edit_image` | grok-imagine-image-2.0 | 원본 1~5장 편집·스타일 변환·합성 |
+| 영상 | `generate_video` | grok-imagine-video-1.5 / 1.5-lite | 텍스트·이미지·레퍼런스(14장)·보이스(3개)·첫/끝 프레임·키프레임 → 영상 + 오디오 |
+| | `image_to_video` | grok-imagine-video-1.5 | 사진 한 장을 움직이는 영상으로 |
+| | `edit_video` | grok-imagine-video | 기존 영상(≤8.7초) 수정 |
+| | `extend_video` | grok-imagine-video | 기존 영상 뒤에 2~10초 이어 붙이기 |
+| | `get_video` | — | 오래 걸린 영상 작업을 request_id로 받아오기 |
+| 음성 | `text_to_speech` | Grok Voice TTS | 28개 보이스, 20개 언어, 말투 태그 |
+| | `transcribe_audio` | grok-voice-transcribe-2.0 | 음성·영상 → 텍스트, 화자 분리 |
 
-Grok의 강력한 검색 및 추론 기능을 Claude Desktop에서 직접 사용할 수 있습니다.
+결과물(이미지·영상·음성)은 xAI의 임시 URL 대신 **로컬에 바로 저장**된다: `generated_images/`, `generated_videos/`, `generated_audio/`.
 
-**핵심 강점:**
+## 🆕 v2.0.0에서 바뀐 점
 
-- 🔍 **실시간 웹 검색**: 최신 정보, 기술 트렌드, 뉴스
-- 🐦 **X/Twitter 데이터**: 실시간 소셜 트렌드, 개발자 커뮤니티 의견
-- 💡 **브레인스토밍**: 창의적 아이디어 생성, 문제 해결 접근법
-- 🧠 **대용량 컨텍스트**: 최대 2M 토큰 (Gemini의 2배!)
-- ⚡ **빠른 추론**: Grok-4 최신 모델
-
-**모델 선택:**
-
-- `grok-4` (기본): 최고 품질, 복잡한 추론
-- `grok-3`: 더 빠른 응답
-
-### `generate_image` 도구
-
-Grok의 이미지 생성 모델(grok-2-image-1212)을 사용하여 고품질 이미지를 생성할 수 있습니다.
-
-**핵심 강점:**
-
-- 🎨 **고품질 이미지 생성**: 텍스트 설명만으로 이미지 생성
-- 📐 **다양한 크기 지원**: 1024x1024, 1792x1024, 1024x1792
-- ⭐ **품질 옵션**: standard, hd
-- 🔢 **배치 생성**: 한 번에 최대 4개 이미지 생성
-
-**파라미터:**
-
-- `prompt` (필수): 이미지 설명
-- `size` (선택): 이미지 크기 (기본: 1024x1024)
-- `quality` (선택): 이미지 품질 (기본: standard)
-- `n` (선택): 생성할 이미지 개수 (기본: 1, 최대: 4)
+- **`ask_grok`이 진짜로 검색한다.** Chat Completions(Legacy) → **Responses API + `web_search`·`x_search` 서버 도구**. 예전 버전은 검색 도구를 켜지 않아 학습 데이터로만 답했다. 이제 답에 출처 URL이 붙는다.
+- 모델 갱신: 기본 **grok-4.7** (500K, 추론 low~xhigh), grok-4.3(1M, 저가), grok-build-0.1(코딩).
+- 검색 필터: 도메인 허용/제외, X 계정 허용/제외, 날짜 범위, 이미지·영상 이해, 검색 라운드 상한.
+- 추론 강도, 코드 실행, 이미지 입력, JSON Schema 구조화 출력, `previous_response_id` 이어 묻기, 사용량·실제 비용 표시.
+- **새 도구**: `grok_deep_research`, `grok_prompt_guide`, `edit_video`, `extend_video`, `get_video`, `text_to_speech`, `transcribe_audio`.
+- 이미지: `grok-imagine-image-quality`가 **2026-11-02 은퇴** → `grok-imagine-image-2.0` + `quality`/`resolution`/`aspect_ratio`, 편집 원본 최대 5장, 로컬 파일 입력.
+- 영상: 1.5-lite 추가, 1080p, 오디오 on/off, 레퍼런스·보이스·프레임 고정·키프레임, 결과 MP4 자동 저장. 상태 확인 주소 오류(`/videos/generations/{id}` → `/videos/{id}`) 수정.
+- 코드를 `lib/`로 나누고 가짜 응답 테스트 40개를 붙였다 (`npm test`, API 호출 없음). `openai` 패키지 의존성 제거.
 
 ## 🛠 기술 스택
 
-- **Runtime**: Node.js 18+
+- **Runtime**: Node.js 20.12+ (내장 fetch·FormData·`process.loadEnvFile` 사용)
 - **MCP SDK**: @modelcontextprotocol/sdk
-- **AI API**: xAI Grok API (OpenAI 호환)
-- **IDE**: Claude Desktop
+- **AI API**: xAI API (`https://api.x.ai/v1` — Responses, Imagine, Voice, Files)
 
-## 📦 설치 방법
+## 📦 설치
 
-### 1. 사전 준비
+### 1. 준비
 
-- Node.js 18 이상 설치
-- xAI API 키 발급 ([console.x.ai](https://console.x.ai))
-- Claude Desktop 설치
+- Node.js 20.12 이상
+- xAI API 키 ([console.x.ai](https://console.x.ai) → API Keys). 선불 크레딧이 있어야 호출된다.
 
-### 2. 프로젝트 클론
+### 2. 클론·설치
 
 ```bash
 git clone https://github.com/Yoon-jongho/claude-to-grok.git
 cd claude-to-grok
-```
-
-### 3. 의존성 설치
-
-```bash
 npm install
 ```
 
-### 4. 환경변수 설정
+### 3. API 키
+
+셋 중 하나:
 
 ```bash
-# ~/.zshrc 또는 ~/.bashrc에 추가
-echo 'export GROK_API_KEY="api key를 입력하세요"' >> ~/.zshrc
+# (a) 셸 환경변수
+echo 'export GROK_API_KEY="xai-..."' >> ~/.zshrc && source ~/.zshrc
 
-# 적용
-source ~/.zshrc
+# (b) 서버 폴더의 .env (git에 안 올라감)
+cp .env.example .env   # 그리고 GROK_API_KEY= 뒤에 키 입력
 
-# 체크
-echo $GROK_API_KEY
-
-# 실행 테스트
-node index.js
-
+# (c) MCP 설정의 env (아래 4·5번)
 ```
 
-### 5. Claude Desktop 설정
+`XAI_API_KEY`라는 이름도 받는다.
 
-`~/Library/Application Support/Claude/claude_desktop_config.json` 파일 편집:
+### 4. Claude Desktop
+
+`~/Library/Application Support/Claude/claude_desktop_config.json`:
 
 ```json
 {
   "mcpServers": {
-    "grok": {
+    "claude-to-grok": {
       "command": "/Users/YOUR_USERNAME/.nvm/versions/node/v22.14.0/bin/node",
       "args": ["/ABSOLUTE_PATH/claude-to-grok/index.js"],
-      "env": {
-        "GROK_API_KEY": "your-api-key-here"
-      }
+      "env": { "GROK_API_KEY": "your-api-key-here" }
     }
   }
 }
 ```
 
-### 6. Claude code 설정
+### 5. Claude Code
 
 ```bash
-
-claude mcp add claude-to-grok --env GROK_API_KEY=your-api-key-here -- /Users/YOUR_USERNAME/.nvm/versions/node/v22.14.0/bin/node /Users/YOUR_USERNAME/Desktop/프로젝트경로/claude-to-grok/index.js
-
+claude mcp add claude-to-grok --env GROK_API_KEY=your-api-key-here -- \
+  /Users/YOUR_USERNAME/.nvm/versions/node/v22.14.0/bin/node /ABSOLUTE_PATH/claude-to-grok/index.js
 ```
 
-**주의사항:**
+### 6. 재시작
 
-- `YOUR_USERNAME`을 실제 사용자명으로 변경 (PC 사용자명)
-- `/ABSOLUTE_PATH/`를 실제 프로젝트 경로로 변경
-- `your-api-key-here`를 실제 Grok API 키로 변경
+Claude Desktop은 완전히 종료(`Cmd+Q`) 후 다시 열기. Claude Code는 세션을 새로 시작.
 
-### 6. Claude Desktop 재시작
+### 선택 환경변수
 
-완전 종료 (`Cmd+Q`) 후 다시 실행
+| 변수 | 기본 | 뜻 |
+|---|---|---|
+| `GROK_TEXT_TIMEOUT_MS` | 900000 (15분) | 텍스트 요청 대기 한도 (xAI 권장 900초 이상) |
+| `GROK_VIDEO_TIMEOUT_MS` | 600000 (10분) | 영상 완료 대기 한도. 넘으면 `get_video`로 이어 받기 |
 
-## 🚀 사용 방법
+## 🚀 사용 예시
 
-### 텍스트 생성 (ask_grok)
-
-#### 기본 사용
-
-```
-ask_grok 도구로 "2025년 최신 React 베스트 프랙티스를 알려줘"
-```
-
-#### 실시간 검색
+### 검색 (ask_grok)
 
 ```
-ask_grok 도구로 "지금 X에서 가장 핫한 AI 개발 트렌드 3가지"
+ask_grok
+prompt: "Next.js 16.1 업그레이드 시 깨지는 부분과 X에서 개발자들이 겪은 문제를 표로"
+allowed_domains: ["nextjs.org", "github.com"]
+from_date: "2026-09-01"
+reasoning_effort: "medium"
 ```
 
-#### 코드 최적화
-
 ```
-ask_grok with context:
-[코드 붙여넣기]
-"이 코드의 성능을 개선할 수 있는 최신 기법을 제안해줘"
-```
-
-#### Grok-3 (빠른 응답)
-
-```
-ask_grok 도구로 model을 "grok-3"로 설정하고
-"간단한 질문입니다..."
+ask_grok
+prompt: "이 화면의 UX 문제 5개와 고칠 방법"
+images: ["/Users/me/Desktop/screen.png"]
+search: "off"
 ```
 
-### 이미지 생성 (generate_image)
-
-#### 기본 이미지 생성
-
 ```
-generate_image 도구로 "A futuristic city with flying cars at sunset"
-```
-
-#### 고품질 이미지 생성
-
-```
-generate_image 도구로
-prompt: "A professional headshot of a software developer in a modern office"
-quality: "hd"
-size: "1024x1024"
+ask_grok
+prompt: "최신 Node.js LTS 3개 버전을 배열로"
+json_schema: { "type": "object", "properties": { "releases": { "type": "array", "items": { "type": "object",
+  "properties": { "version": {"type":"string"}, "date": {"type":"string","format":"date"}, "url": {"type":"string"} },
+  "required": ["version","date","url"] } } }, "required": ["releases"] }
+model: "grok-4.3"
 ```
 
-#### 여러 이미지 한 번에 생성
+결과 끝에 `Sources`, 사용량(`Usage: input · output (reasoning) · 검색 횟수 · cost`), `Response ID`가 붙는다. 이어 물으려면 `previous_response_id`에 그 ID를 넣는다.
+
+### 딥 리서치
 
 ```
-generate_image 도구로
-prompt: "A cute robot mascot for a tech startup"
-n: 4
-size: "1024x1024"
+grok_deep_research
+prompt: "2026년 AI 코딩 에이전트 도구 비교: 표(이름/가격/지원 IDE/강점/약점/출처)와 추천 1개"
+agents: 16
 ```
 
-#### 와이드 이미지 생성
+### 이미지
 
 ```
-generate_image 도구로
-prompt: "A panoramic view of mountains and lakes"
-size: "1792x1024"
-quality: "hd"
+generate_image
+prompt: "A matte white ceramic mug of black coffee on a light oak desk next to an open notebook,
+         seen from a 45-degree three-quarter view at desk height. Soft morning window light from the left,
+         warm shadows. 35mm photo, the mug sharp and the notebook slightly soft."
+aspect_ratio: "3:2"
+resolution: "2k"
+quality: "medium"
 ```
 
-## 💡 사용 시나리오
-
-### 시나리오 1: 최신 기술 조사
-
-**상황**: Next.js 14 vs 15 어떤 걸 쓸까?
-
 ```
-ask_grok: "Next.js 14와 15의 차이점을 실시간 검색으로 조사하고,
-현재 개발자 커뮤니티의 의견도 X에서 찾아줘"
+edit_image
+prompt: "Replace the metal watch strap with brown leather with cream stitching. Keep the same wrist, cuff, angle and desk."
+images: ["/Users/me/Desktop/watch.jpg"]
 ```
 
-**Grok의 답변 예시:**
-
-- 최신 Next.js 15 릴리스 노트 검색
-- X/Twitter에서 개발자들의 실제 마이그레이션 경험
-- Stack Overflow 최신 이슈들
-- 추천: 상황별 선택 가이드
-
----
-
-### 시나리오 2: 라이브러리 선택
-
-**상황**: 상태관리 라이브러리 고민 중
+### 영상
 
 ```
-ask_grok: "2025년 현재 React 상태관리 라이브러리 인기 순위와
-각각의 장단점을 실시간 데이터로 비교해줘.
-X에서 개발자들이 실제로 뭘 쓰는지도 알려줘"
+generate_video
+prompt: "A drone shot slowly rising above cherry blossoms along a river in Seoul at golden hour,
+         petals drifting in the breeze, soft wind and distant city hum"
+model: "grok-imagine-video-1.5-lite"     # 시안은 lite 480p로 싸게
+resolution: "480p"
+duration: 6
 ```
 
----
-
-### 시나리오 3: 에러 해결
-
-**상황**: 이상한 에러 발생
-
 ```
-ask_grok with context:
-[에러 메시지]
-"이 에러의 최신 해결 방법을 찾아줘.
-Stack Overflow와 GitHub Issues 검색해서"
+generate_video
+prompt: "The presenter from <IMAGE_0> holds the bottle from <IMAGE_1> and says, speaking with the voice from <AUDIO_0>:
+         \"Stay cold. All day.\" Slow push-in, bright studio light."
+reference_images: ["/path/presenter.png", "/path/bottle.png"]
+reference_voices: ["ara"]
+aspect_ratio: "9:16"
+duration: 8
 ```
 
----
-
-### 시나리오 4: 브레인스토밍
-
-**상황**: 프로젝트 아이디어 필요
+### 음성
 
 ```
-ask_grok: "인천공항 키오스크에 추가할 수 있는
-혁신적인 기능 10가지를 제안해줘.
-최신 공항 기술 트렌드도 참고해서"
+text_to_speech
+text: "FLOWIT에 오신 걸 환영해요. [pause] <slow>오늘 할 일부터</slow> 같이 정리해 볼까요?"
+voice: "ara"
+language: "ko"
 ```
 
----
-
-### 시나리오 5: 경쟁사 분석
-
-**상황**: 경쟁사 기술 스택 궁금
-
 ```
-ask_grok: "Shopify의 최신 기술 스택을 조사하고,
-엔지니어 블로그와 X 포스트에서
-그들이 어떤 기술을 사용하는지 찾아줘"
+transcribe_audio
+audio: "/Users/me/Desktop/meeting.m4a"
+language: "ko"
+diarize: true
+keyterms: ["FLOWIT", "Supabase"]
 ```
 
----
+더 많은 시나리오는 [USECASES.md](./USECASES.md), 프롬프트 작성법은 [GROK_GUIDE.md](./GROK_GUIDE.md) (또는 `grok_prompt_guide` 도구).
 
-### 시나리오 6: 프로젝트 비주얼 생성
+## 📊 모델·가격 (2026-12, xAI pricing)
 
-**상황**: 웹사이트 히어로 이미지 필요
+### 텍스트 (1M 토큰당, 200K 이하)
 
-```
-generate_image: "A modern minimalist landing page hero image
-with a laptop showing code, coffee cup, and plants on a wooden desk,
-bright natural lighting, professional photography style"
-quality: "hd"
-size: "1792x1024"
-```
+| 모델 | 컨텍스트 | 입력 / 캐시 / 출력 | 추론 강도 (기본) |
+|---|---|---|---|
+| grok-4.7 | 500K | $2.00 / $0.50 / $6.00 | low · medium · **high** · xhigh |
+| grok-4.3 | 1M | $1.25 / $0.20 / $2.50 | none · **low** · medium · high |
+| grok-build-0.1 | 256K | $1.00 / $0.20 / $2.00 | — |
+| grok-4.6 | 500K | $2.00 / $0.50 / $6.00 | low · medium · **high** · xhigh |
+| grok-4.20-multi-agent | 1M | $1.25 / $0.20 / $2.50 (전 에이전트 합산) | 4명 / 16명 |
 
----
+200K 토큰 초과 요청은 2배. 검색 도구: 웹 1천 회 $5, X 게시물 1천 개 $5, 코드 실행 1천 회 $5 (Grok이 실제로 부를 때만).
 
-### 시나리오 7: 프로토타입 아이콘 생성
+### 이미지 (장당)
 
-**상황**: 앱 아이콘 여러 버전 필요
+| 모델 | 입력 | 출력 |
+|---|---|---|
+| grok-imagine-image-2.0 | $0.01 | $0.04 |
+| grok-imagine-image (1.0) | $0.002 | $0.02 |
 
-```
-generate_image: "A friendly robot mascot for a productivity app,
-simple flat design, vibrant blue and orange colors, white background"
-n: 4
-size: "1024x1024"
-```
+### 영상 (초당)
 
----
+| | 480p | 720p | 1080p |
+|---|---|---|---|
+| grok-imagine-video-1.5 | $0.08 | $0.14 | $0.25 |
+| grok-imagine-video-1.5-lite | $0.02 | $0.03 | $0.14 |
+| grok-imagine-video (편집·연장) | $0.05 | $0.07 | — |
 
-### 시나리오 8: 마케팅 자료 이미지
+### 음성
 
-**상황**: 블로그 포스트 썸네일 생성
+| 항목 | 가격 |
+|---|---|
+| TTS | 100만 자당 $15 |
+| STT (REST) | $0.10/시간 |
+| STT (Streaming) | $0.20/시간 |
+| Realtime Voice 3.0 | $0.08/분 ($4.80/시간) |
 
-```
-generate_image: "Abstract visualization of AI and machine learning,
-neural network connections, gradient colors from blue to purple,
-modern tech aesthetic, suitable for blog thumbnail"
-quality: "hd"
-size: "1792x1024"
-```
+## 🧪 테스트
 
-## 📚 실전 가이드
-
-**더 자세한 실무 활용법은 [📖 실전 활용 가이드 (USECASES.md)](./USECASES.md)를 참고하세요!**
-
-**주요 내용:**
-
-- 🔍 최신 기술 트렌드 리서치
-- 💡 브레인스토밍 및 아이디어 생성
-- 🚨 실시간 이슈 해결
-- 📊 경쟁사 기술 분석
-- 🎨 프로젝트 기획 및 전략 수립
-- 💰 비용 최적화 팁
-
-## 🆚 Multi-Agent 시스템에서의 역할
-
-### Claude + Gemini + Grok 3-Agent 구성
-
-```
-┌─────────────────────────────────────┐
-│  Claude (메인 - 95%)                │
-│  - 일반 코딩                        │
-│  - 디버깅                           │
-│  - 파일 작업                        │
-└──────────┬──────────────────────────┘
-           │
-      ┌────┴────┐
-      ▼         ▼
-┌──────────┐ ┌──────────┐
-│ Gemini   │ │  Grok    │
-│(컨텍스트)│ │ (검색)   │
-│          │ │          │
-│1M 토큰   │ │2M 토큰   │
-│대규모    │ │실시간    │
-│분석      │ │검색      │
-└──────────┘ └──────────┘
+```bash
+npm test
 ```
 
-### 언제 어떤 Agent를 사용하나?
+가짜 응답으로 요청 형태·검증·저장·출력 형식을 확인한다 (40개, 실제 API 호출·비용 없음).
 
-| 작업                 | Agent    | 이유                      |
-| -------------------- | -------- | ------------------------- |
-| 일반 코딩            | Claude   | 빠르고 정확               |
-| 전체 코드베이스 분석 | Gemini   | 1M 토큰 컨텍스트          |
-| 최신 트렌드 검색     | **Grok** | 실시간 웹/X 검색          |
-| 라이브러리 선택      | **Grok** | 최신 정보 + 커뮤니티 의견 |
-| 브레인스토밍         | **Grok** | 창의적 아이디어 생성      |
-| 에러 해결            | **Grok** | 최신 Stack Overflow 검색  |
-| 코드 최적화 아이디어 | **Grok** | 최신 기법 검색            |
-
-## 📊 모델 비교
-
-### 텍스트 생성 모델
-
-| 항목          | Grok-4                   | Grok-3                 |
-| ------------- | ------------------------ | ---------------------- |
-| **속도**      | 보통 (2-5초)             | 빠름 (1-3초)           |
-| **품질**      | 최고                     | 좋음                   |
-| **컨텍스트**  | 2M 토큰                  | 2M 토큰                |
-| **비용**      | 약간 비쌈                | 저렴                   |
-| **추천 용도** | 복잡한 분석, 중요한 결정 | 빠른 검색, 간단한 질문 |
-
-### 이미지 생성 모델
-
-| 항목          | grok-2-image-1212           |
-| ------------- | --------------------------- |
-| **모델 타입** | 이미지 생성                 |
-| **크기 옵션** | 1024x1024, 1792x1024, 1024x1792 |
-| **품질**      | standard, hd                |
-| **배치 생성** | 최대 4개                    |
-| **추천 용도** | 프로토타입, 마케팅, 디자인  |
-
-### 비용 예시 (2025년 11월 기준)
+## 🗂 구조
 
 ```
-일반 사용 (월 100회):
-- 간단한 검색: ~$2
-- 복잡한 분석: ~$5
-평균: $3-4/월
+index.js            MCP 서버 (도구 목록·호출 연결, .env 읽기)
+lib/common.js       HTTP 클라이언트·오류 힌트, 입력 파일 변환, 저장, 비용 표시
+lib/text.js         ask_grok, grok_deep_research (Responses API)
+lib/imagine.js      이미지·영상 도구
+lib/voice.js        TTS, STT
+lib/tools.js        도구 묶음 팩토리, grok_prompt_guide
+GROK_GUIDE.md       프롬프트·사용 가이드 (<!-- guide:주제 --> 단위)
+test/grok.test.mjs  node:test
 ```
 
-## 🔒 보안 주의사항
+## 🆚 Multi-Agent 구성에서의 역할
 
-### API 키 보호 필수
+| 작업 | Agent | 이유 |
+|---|---|---|
+| 일반 코딩·파일 작업 | Claude | 빠르고 정확 |
+| 전체 코드베이스 분석 | Gemini | 1M 컨텍스트 |
+| 최신 정보·버전·에러 검색 | **Grok** `ask_grok` | 실시간 웹·X 검색 + 출처 |
+| 커뮤니티 반응·트렌드 | **Grok** `ask_grok` search=x | X 검색 (계정·날짜 필터) |
+| 여러 출처 종합 리포트 | **Grok** `grok_deep_research` | 멀티 에이전트 |
+| 레퍼런스·보이스가 있는 영상 | **Grok** `generate_video` | 레퍼런스 14장 + 립싱크 |
+| 글자가 중요한 배너·로고 | Gemini | 텍스트 렌더링 |
 
-**절대 금지:**
+## 🔒 보안
 
-- ❌ GitHub에 API 키 업로드
-- ❌ 코드에 API 키 하드코딩
-- ❌ 공개 장소에 키 공유
-
-**권장 사항:**
-
-- ✅ 환경변수로만 관리
-- ✅ `.gitignore`에 설정 파일 포함
-- ✅ API 키 정기 교체
-
-### .gitignore 필수 내용
-
-```
-node_modules/
-.env
-*.key
-.DS_Store
-```
-
-## 🤝 기여 방법
-
-1. Fork the Project
-2. Create your Feature Branch (`git checkout -b feature/AmazingFeature`)
-3. Commit your Changes (`git commit -m 'Add some AmazingFeature'`)
-4. Push to the Branch (`git push origin feature/AmazingFeature`)
-5. Open a Pull Request
-
-## 🔗 관련 프로젝트
-
-- [claude-to-gemini](https://github.com/Yoon-jongho/claude-to-gemini) - Gemini 통합 (대용량 컨텍스트 분석)
-
-## 📝 라이선스
-
-MIT License - 자세한 내용은 [LICENSE](LICENSE) 파일 참조
+- API 키는 환경변수, MCP 설정의 `env`, 또는 서버 폴더의 `.env`에만 둔다. `.env`는 `.gitignore`에 들어 있다.
+- 코드·커밋·이슈에 키를 넣지 않는다. 노출되면 console.x.ai에서 바로 폐기하고 새로 만든다.
+- `edit_video`·`extend_video`의 로컬 원본은 xAI Files API에 올렸다가 작업이 끝나면 지운다.
 
 ## 🔗 참고 자료
 
+- [xAI 문서](https://docs.x.ai) · [모델](https://docs.x.ai/developers/models) · [가격](https://docs.x.ai/developers/pricing) · [릴리스 노트](https://docs.x.ai/developers/release-notes)
+- [Responses API](https://docs.x.ai/developers/model-capabilities/text/generate-text) · [추론](https://docs.x.ai/developers/model-capabilities/text/reasoning) · [도구](https://docs.x.ai/developers/tools/overview)
+- [이미지 프롬프트 가이드](https://docs.x.ai/developers/model-capabilities/images/prompting-guide) · [영상 개요](https://docs.x.ai/developers/model-capabilities/video/overview)
+- [TTS](https://docs.x.ai/developers/model-capabilities/audio/text-to-speech) · [STT](https://docs.x.ai/developers/model-capabilities/audio/speech-to-text)
 - [MCP 공식 문서](https://modelcontextprotocol.io)
-- [xAI Grok API 문서](https://docs.x.ai)
-- [Claude Desktop](https://claude.ai/download)
+- 관련 프로젝트: [claude-to-gemini](https://github.com/Yoon-jongho/claude-to-gemini)
 
-## 📧 문의
+## 📝 라이선스
 
-프로젝트 관련 문의: [GitHub Issues](https://github.com/Yoon-jongho/claude-to-grok/issues)
+MIT License — [LICENSE](LICENSE)
 
 ---
 
-**Made with ❤️ for Agent-to-Agent Workflows**
-
-**프로젝트 구성:**
-
-- 🤖 Claude (메인) + 🔍 Grok (검색) + 🧠 Gemini (분석) = Perfect Team! 🚀
+**프로젝트 구성:** 🤖 Claude (메인) + 🔍 Grok (검색·영상·음성) + 🧠 Gemini (분석·디자인)

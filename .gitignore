@@ -1,8 +1,13 @@
 node_modules/
 .env
+.env.local
+*.key
 .DS_Store
 *.log
 
 mcp-server.log
 
+# 생성 결과물
 generated_images
+generated_videos
+generated_audio

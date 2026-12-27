@@ -1,17 +1,20 @@
 {
   "name": "claude-to-grok",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "type": "module",
   "main": "index.js",
   "scripts": {
-    "start": "node index.js"
+    "start": "node index.js",
+    "test": "node --test"
   },
-  "keywords": ["mcp", "grok", "xai"],
+  "engines": {
+    "node": ">=20.12"
+  },
+  "keywords": ["mcp", "grok", "xai", "imagine", "tts"],
   "author": "Yoon Jong-ho",
   "license": "MIT",
-  "description": "MCP server for Grok AI integration",
+  "description": "MCP server for Grok (xAI): real-time web/X search, multi-agent research, Imagine image & video, Voice TTS/STT",
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^0.5.0",
-    "openai": "^4.70.0"
+    "@modelcontextprotocol/sdk": "^0.5.0"
   }
 }

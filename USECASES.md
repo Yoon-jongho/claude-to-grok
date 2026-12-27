@@ -8,9 +8,14 @@
 5. [유스케이스 3: 라이브러리 선택](#유스케이스-3-라이브러리-선택)
 6. [유스케이스 4: 브레인스토밍](#유스케이스-4-브레인스토밍)
 7. [유스케이스 5: 경쟁사 기술 분석](#유스케이스-5-경쟁사-기술-분석)
-8. [Imagine 도구 활용](#imagine-도구-활용)
-9. [일일 루틴 예시](#일일-루틴-예시)
-10. [팁과 트릭](#팁과-트릭)
+8. [딥 리서치 활용](#딥-리서치-활용)
+9. [Imagine 도구 활용](#imagine-도구-활용)
+10. [음성 도구 활용](#음성-도구-활용)
+11. [일일 루틴 예시](#일일-루틴-예시)
+12. [팁과 트릭](#팁과-트릭)
+
+> v2.0.0부터 `ask_grok`은 Responses API의 `web_search`·`x_search` 도구로 **실제로 검색**하고 출처 URL을 붙인다.
+> 아래 유스케이스 1~5의 프롬프트는 그대로 쓰면 되고, 출처·기간을 좁히려면 [검색 범위 지정](#3-검색-범위-지정)의 인자를 더한다.
 
 ---
 
@@ -33,9 +38,12 @@
 - 다양한 접근법 제시
 - 최신 사례 기반 제안
 
-### 🧠 **대용량 컨텍스트 (2M 토큰)**
-- Gemini 1M의 2배
-- 거대한 코드베이스도 한 번에
+### 🧠 **대용량 컨텍스트**
+- grok-4.7 500K 토큰, grok-4.3 1M 토큰
+- 긴 로그·문서는 `context`에 넣으면 `<context>` 태그로 감싸서 보낸다
+
+### 🎬 **Imagine·Voice**
+- 이미지 생성·편집(원본 5장), 영상(레퍼런스 14장·보이스 3개·립싱크 대사), TTS 28개 보이스, STT 화자 분리
 
 ---
 
@@ -632,122 +640,181 @@ ask_grok 도구로:
 
 ---
 
+## 딥 리서치 활용
+
+### grok_deep_research — 여러 출처를 모아 종합
+
+**언제 사용하나?**
+- 출처 10곳 이상을 비교·종합해야 할 때 (시장 조사, 업체 비교, "2026년 X의 현황")
+- 한 가지 사실 확인이면 `ask_grok`이 빠르고 싸다
+
+**예시 프롬프트:**
+```
+grok_deep_research 도구로:
+
+prompt: "개인 개발자용 AI 코딩 에이전트 도구를 조사해줘.
+         결정: 팀 표준 도구를 하나 고르려고 함.
+         범위: 2026년 출시·업데이트, 무료 플랜이 있는 것 우선.
+         결과: (1) 도구 표 — 이름/가격/지원 IDE/강점/약점/출처
+               (2) X에서 많이 나온 불만 Top 3 (3) 추천 1개와 근거 3개"
+agents: 16
+```
+
+**팁:**
+- `agents: 4`는 초점 있는 질문, `16`은 종합 리포트 (모든 에이전트 토큰이 과금되니 필요할 때만)
+- 결과의 `Response ID`로 "표에서 2위 업체만 더 파봐" 같은 후속 질문을 이어 간다
+
+---
+
 ## Imagine 도구 활용
 
-Grok Imagine API는 이미지/영상 생성과 편집을 위한 4가지 도구를 제공합니다.
+Grok Imagine API로 이미지·영상을 만들고 고친다. 결과 파일은 서버 폴더의 `generated_images/`, `generated_videos/`에 바로 저장된다 (xAI URL은 임시).
 
 ---
 
 ### generate_image — 이미지 생성
 
 **언제 사용하나?**
-- 없던 이미지를 텍스트 설명으로 새로 만들 때
-- 아이디어 시각화, 목업, 일러스트레이션
+- 없던 이미지를 새로 만들 때 (목업, 히어로 이미지, 일러스트, 제품 컷)
+
+**프롬프트 공식 (xAI 가이드):** 주제 → 세부·개수·시점 → 소품 2~3개 → 빛 → 색 → 구도. 사진 한 장을 묘사하는 산문 4~6문장.
 
 **예시 프롬프트:**
 ```
 generate_image 도구로:
 
-prompt: "A minimalist flat design illustration of a Seoul cityscape at night,
-         neon lights reflecting on Han river, dark blue and purple palette"
+prompt: "A laptop showing a kanban board with five columns on a light oak desk,
+         seen from a 30-degree angle at desk height. A white ceramic mug and one
+         small potted succulent sit to the right of the laptop. Soft morning light
+         from a window on the left, gentle warm shadows, bright exposure.
+         Warm white and pale oak tones, the screen in cool blue.
+         35mm photo, the laptop screen sharp, background softly blurred."
+aspect_ratio: "16:9"
+resolution: "2k"
+quality: "medium"
 n: 2
 ```
 
-**활용 사례:**
-- 프로젝트 목업용 히어로 이미지 생성
-- 프레젠테이션용 커스텀 일러스트
-- 소셜 미디어 콘텐츠 이미지
+**팁:**
+- 시리즈는 `aspect_ratio`를 고정하고, 같은 문장 순서를 유지
+- 금지 목록 대신 원하는 것을 긍정형으로 ("not shiny" ✗ → "matte ceramic" ✓)
+- 시안은 `quality: "low"` 1k, 최종본은 `medium` 2k (가격은 출력 $0.04/장으로 동일)
 
 ---
 
-### edit_image — 이미지 편집/변환
+### edit_image — 이미지 편집·합성
 
 **언제 사용하나?**
-- 기존 이미지를 다른 스타일로 변환할 때
-- 여러 이미지를 합성하거나 요소를 추가/제거할 때
-- 최대 3개 이미지 동시 참조 가능
+- 주제와 배치는 맞고 1~3군데만 바꿀 때 (주제 자체가 틀렸으면 새로 생성)
+- 사진 → 일러스트 같은 스타일 변환
+- 인물·제품·배경 2~5장 합성
 
 **예시 프롬프트:**
 ```
-edit_image 도구로:
+edit_image 도구로 (한 곳만 바꾸기):
 
-prompt: "Render this as a pencil sketch with detailed shading"
-image_urls: ["https://example.com/photo.jpg"]
+prompt: "Replace the metal watch strap with a brown leather strap with cream stitching.
+         Keep the same wrist, cuff, angle and desk."
+images: ["/Users/me/Desktop/watch.jpg"]
 ```
 
 ```
-edit_image 도구로 (다중 이미지 합성):
+edit_image 도구로 (다중 이미지 합성 — 보낸 순서로 가리킨다):
 
-prompt: "Combine the subject from the first image with the background from
-         the second image, maintaining consistent lighting"
-image_urls: [
-  "https://example.com/person.jpg",
-  "https://example.com/background.jpg"
-]
+prompt: "Show the person from the first image holding the product from the second image
+         in the cafe from the third image. Natural daylight, warm tones. No additional people."
+images: ["/path/person.jpg", "/path/product.png", "/path/cafe.jpg"]
+aspect_ratio: "3:2"
 ```
 
-**활용 사례:**
-- 제품 사진 스타일 변환 (사진 → 일러스트)
-- 인물 + 배경 합성
-- 레퍼런스 이미지 기반 새 이미지 생성
+**팁:**
+- 바꿀 것을 먼저, 이어서 "나머지는 그대로" 한 문장
+- "다 그대로 두고"로 시작하거나 새 프롬프트를 통째로 붙이면 안 된다
 
 ---
 
-### generate_video — 텍스트→영상 생성
+### generate_video — 영상 생성 (오디오 포함)
 
 **언제 사용하나?**
-- 텍스트 설명만으로 새 영상을 만들 때
-- 스톡 영상 대체, 광고 콘텐츠, 소셜 영상
+- 텍스트만으로 새 영상 (홍보 영상, 배경 루프, 콘셉트 시각화)
+- 인물·제품 사진을 레퍼런스로 넣은 광고 컷, 프리셋 보이스 대사
 
 **예시 프롬프트:**
 ```
-generate_video 도구로:
+generate_video 도구로 (시안 — 싸고 빠르게):
 
-prompt: "A drone shot slowly rising above cherry blossom trees in full bloom,
-         revealing a modern Korean city skyline, golden hour lighting"
-duration: 10
-aspect_ratio: "16:9"
+prompt: "A drone shot slowly rising above cherry blossom trees along a river in Seoul,
+         revealing the skyline at golden hour. Petals drift across the frame.
+         Soft wind, distant city hum, birdsong."
+model: "grok-imagine-video-1.5-lite"
+resolution: "480p"
+duration: 6
+```
+
+```
+generate_video 도구로 (레퍼런스 + 보이스):
+
+prompt: "The presenter from <IMAGE_0> stands in the studio from <IMAGE_2> and holds up
+         the bottle from <IMAGE_1>. Slow push-in. Speaking with the voice from <AUDIO_0>,
+         she says: \"Stay cold. All day.\" Bright clean studio light."
+reference_images: ["/path/presenter.png", "/path/bottle.png", "/path/studio.jpg"]
+reference_voices: ["ara"]
+aspect_ratio: "9:16"
 resolution: "720p"
+duration: 8
 ```
 
-**활용 사례:**
-- 앱/서비스 프로모션 영상
-- 배경 루프 영상
-- 콘셉트 시각화
+```
+generate_video 도구로 (끊김 없는 루프 — 같은 이미지를 처음과 끝에):
+
+image: "/path/night-city.png"
+last_frame: "/path/night-city.png"
+prompt: "Neon signs flicker and cars stream along the wet street; the camera stays locked off."
+duration: 6
+```
+
+**팁:**
+- 샷을 묘사: 주제·동작 순서·카메라·빛·소리, 대사는 따옴표 + 누가 말하는지
+- 레퍼런스는 `<IMAGE_0>`부터, 보이스는 `<AUDIO_0>`부터 태그로 부른다 (`image`를 같이 주면 레퍼런스는 `<IMAGE_1>`부터)
+- 레퍼런스·프레임 고정은 720p까지, lite는 텍스트·이미지→영상만
+- 10분 넘게 걸리면 `get_video`에 `request_id`를 넣어 받아온다
 
 ---
 
-### image_to_video — 이미지→영상 (애니메이션)
-
-**언제 사용하나?**
-- 기존 이미지(사진, 일러스트)에 동작을 추가할 때
-- 정지 이미지를 살아있는 장면으로 변환
-- 소셜 미디어용 애니메이션 콘텐츠
+### image_to_video — 사진을 움직이게
 
 **예시 프롬프트:**
 ```
 image_to_video 도구로:
 
-prompt: "The waterfall crashes down with force, camera slowly pans out
-         to reveal the full landscape"
-image_url: "https://example.com/waterfall-still.jpg"
+prompt: "The waterfall crashes down with force; the camera slowly pulls back to reveal
+         the valley. Roaring water, birds in the distance."
+image: "/Users/me/Desktop/waterfall.jpg"
 duration: 8
-aspect_ratio: "16:9"
+```
+
+**팁:** 이미 사진에 있는 장면이 아니라 **움직임과 카메라**만 적는다. 출력 비율은 사진을 따른다.
+
+---
+
+### edit_video · extend_video — 기존 영상 고치기·이어 붙이기
+
+```
+edit_video 도구로 (8.7초 이하 MP4):
+
+prompt: "Change the color of the woman's dress to red. Keep her face, hands, pose and the background exactly as in the original."
+video: "/Users/me/Desktop/clip.mp4"
 ```
 
 ```
-image_to_video 도구로 (세로 영상):
+extend_video 도구로 (2~15초 MP4 뒤에 6초 추가):
 
-prompt: "Gentle wind blows through the subject's hair, subtle smile"
-image_url: "https://example.com/portrait.jpg"
-duration: 5
-aspect_ratio: "9:16"
+prompt: "The cat turns its head, notices a butterfly and leaps off the sofa. The shot pans to follow it."
+video: "/Users/me/Desktop/cat.mp4"
+duration: 6
 ```
 
-**활용 사례:**
-- 제품 사진 → 인스타그램 릴스
-- 포트폴리오 정적 이미지 → 동적 쇼케이스
-- 여행 사진 → 시네마틱 영상
+**팁:** 편집은 한 번에 한 가지, 연장은 "다음에 일어날 일"만.
 
 ---
 
@@ -756,12 +823,48 @@ aspect_ratio: "9:16"
 ```
 새 이미지가 필요한가?
 ├── 참고 이미지 없음 → generate_image
-└── 기존 이미지 변형/합성 → edit_image
+└── 기존 이미지 변형/합성 (1~5장) → edit_image
 
 영상이 필요한가?
-├── 텍스트 설명으로 새 영상 → generate_video
-└── 가진 이미지를 움직이게 → image_to_video
+├── 텍스트로 새 영상 → generate_video (시안은 1.5-lite 480p)
+├── 가진 사진을 움직이게 → image_to_video
+├── 인물·제품·보이스를 정해서 → generate_video + reference_images / reference_voices
+├── 처음·끝·중간 장면을 정해서 → generate_video + image / last_frame / keyframes
+├── 이미 있는 영상의 일부를 바꾸기 → edit_video
+└── 이미 있는 영상을 더 길게 → extend_video
 ```
+
+---
+
+## 음성 도구 활용
+
+### text_to_speech — 내레이션·안내 음성
+
+```
+text_to_speech 도구로:
+
+text: "FLOWIT에 오신 걸 환영해요. [pause] 오늘은 <emphasis>마감이 가까운 일</emphasis>부터 같이 볼게요."
+voice: "ara"
+language: "ko"
+```
+
+**팁:**
+- 어떤 보이스든 한국어를 말한다. 톤으로 고른다: 내레이션 `orion`, 교육 `luna`, 광고 `altair`, 친근 `ara`
+- 쉼표·마침표로 호흡을 만들고, `[pause]` `<slow>` `<whisper>`는 아껴 쓴다
+- 제품명 발음은 `replace: {"FLOWIT": "플로잇"}`
+
+### transcribe_audio — 회의·인터뷰 받아쓰기
+
+```
+transcribe_audio 도구로:
+
+audio: "/Users/me/Desktop/interview.m4a"
+language: "ko"
+diarize: true
+keyterms: ["FLOWIT", "Next.js", "Supabase"]
+```
+
+결과를 `ask_grok`(search: "off")에 `context`로 넘겨 요약·액션 아이템을 뽑으면 된다.
 
 ---
 
@@ -865,39 +968,60 @@ X/Twitter와 공식 블로그 기반으로 조사해줘.
 
 #### 텍스트 모델
 
-| 작업 | 모델 | 이유 |
-|------|------|------|
-| 긴급 에러 해결 | grok-4.3 | 빠르고 정확한 답변 |
-| 트렌드 리서치 | grok-4.3 | 실시간 검색 + 깊은 분석 |
-| 브레인스토밍 | grok-4.3 | 창의적 아이디어 생성 |
-| 복잡한 추론 | grok-4.3-reasoning | 다단계 논리 분석 필요 시 |
-| 아키텍처 결정 | grok-4.3-reasoning | 트레이드오프 심층 분석 |
-
-#### Imagine 모델
-
-| 작업 | 도구 | 모델 | 이유 |
+| 작업 | 도구 · 모델 | 추론 강도 | 이유 |
 |------|------|------|------|
-| 이미지 생성 | generate_image | grok-imagine-image-quality | 텍스트→이미지 |
-| 이미지 편집 | edit_image | grok-imagine-image-quality | 기존 이미지 변형/합성 |
-| 텍스트→영상 | generate_video | grok-imagine-video | 새 영상 생성 |
-| 이미지→영상 | image_to_video | grok-imagine-video | 정지 이미지 애니메이션 |
+| 버전·릴리스 날짜 확인 | ask_grok · grok-4.3 | none / low | 가장 빠르고 쌈 ($1.25/$2.50) |
+| 긴급 에러 해결 | ask_grok · grok-4.7 | medium | 검색 + 원인 추론 |
+| 트렌드 리서치·커뮤니티 반응 | ask_grok · grok-4.7 | medium | 웹 + X 검색, 출처 포함 |
+| 브레인스토밍 | ask_grok · grok-4.7 (search: off) | medium | 검색 없이 아이디어만 |
+| 아키텍처 결정·트레이드오프 | ask_grok · grok-4.7 | high / xhigh | 다단계 논리 분석 |
+| 코딩 에이전트 보조 | ask_grok · grok-build-0.1 | — | 코딩 특화, $1/$2 |
+| 여러 출처 종합 리포트 | grok_deep_research | agents 4 / 16 | 멀티 에이전트 교차 확인 |
+| 1M 토큰짜리 문서 분석 | ask_grok · grok-4.3 | low | 1M 컨텍스트 |
+
+#### Imagine · Voice
+
+| 작업 | 도구 | 모델 | 비용 감 |
+|------|------|------|------|
+| 이미지 생성 | generate_image | 2.0 | 입력 $0.01 · 출력 $0.04/장 |
+| 이미지 편집·합성 | edit_image | 2.0 | 입력 $0.01 · 출력 $0.04/장 |
+| 영상 시안 | generate_video | 1.5-lite 480p | $0.02/초 |
+| 영상 최종본 | generate_video | 1.5 720p / 1080p | $0.14 / $0.25 /초 |
+| 레퍼런스·보이스 영상 | generate_video | 1.5 (≤720p) | $0.14/초 |
+| 영상 수정·연장 | edit_video / extend_video | grok-imagine-video | $0.07/초 (720p) |
+| 내레이션 | text_to_speech | Grok Voice | 100만 자당 $15 |
+| 받아쓰기 | transcribe_audio | transcribe-2.0 | REST $0.10 · Streaming $0.20/시간 |
 
 ---
 
 ### 3. 검색 범위 지정
 
+v2부터는 말로 부탁하는 대신 **인자로 정확히 지정**한다 (문장으로도 여전히 통한다).
+
 ```bash
-# X/Twitter만 검색
-"ask_grok: X에서만 검색해서..."
+# X만 검색, 특정 계정, 기간 (to_date는 그날 미포함)
+ask_grok
+prompt: "xAI 공식 계정이 발표한 API 변경점 요약"
+search: "x"
+allowed_x_handles: ["xai", "xAIDevelopers"]
+from_date: "2026-10-01"
+to_date: "2026-10-23"
 
-# 공식 문서만
-"ask_grok: 공식 문서와 GitHub만 참고해서..."
+# 공식 문서·GitHub만 (최대 5개 도메인)
+allowed_domains: ["nextjs.org", "github.com", "vercel.com"]
 
-# 한국어 커뮤니티
-"ask_grok: 한국 개발자들의 의견을 X에서 찾아서..."
+# 특정 사이트 제외
+excluded_domains: ["medium.com"]
 
-# 최근 1주일
-"ask_grok: 최근 1주일 내 정보만..."
+# 검색 끄기 (주어진 context만으로 추론)
+search: "off"
+
+# 검색 라운드 상한 (비용·속도)
+max_turns: 2
+
+# X 게시물의 이미지·영상까지 보게
+enable_image_understanding: true
+enable_video_understanding: true
 ```
 
 ---
@@ -905,19 +1029,23 @@ X/Twitter와 공식 블로그 기반으로 조사해줘.
 ### 4. 비용 최적화
 
 ```bash
-# 텍스트 모델 (grok-4.3 단일화)
-일반 검색/브레인스토밍 → grok-4.3 (기본)
-복잡한 추론 필요 → grok-4.3-reasoning
+# 텍스트
+간단한 사실 확인 → grok-4.3 + reasoning_effort "low" (또는 "none")
+일반 리서치 → grok-4.7 + "medium"
+정말 어려운 판단만 → "high" / "xhigh"
+같은 주제 후속 질문 → previous_response_id (앞 대화를 다시 붙여 넣지 않아도 됨)
+검색이 필요 없는 일 → search: "off"
 
-# Imagine 도구 선택
-새 이미지 생성 → generate_image
-기존 이미지 변형/스타일 변환 → edit_image
-텍스트 설명으로 영상 → generate_video
-사진을 영상으로 애니메이션 → image_to_video
+# Imagine
+이미지: 출력 $0.04/장 (입력 이미지 $0.01). 1.0은 출력 $0.02로 시안용
+영상: 1.5-lite 480p 4~6초로 동작 확인 (≈$0.10) → 1.5 720p → 최종만 1080p
+결과마다 Cost(실제 청구액) 또는 Estimated cost가 찍힌다
 
-# grok-4.3 가격
-Input: $1.25/1M tokens
-Output: $2.50/1M tokens
+# 단가 (2026-12)
+grok-4.7  입력 $2.00 / 출력 $6.00 (1M 토큰)
+grok-4.3  입력 $1.25 / 출력 $2.50
+웹 검색   1천 회 $5,  X 검색 게시물 1천 개 $5
+이미지 2.0 입력 $0.01 / 출력 $0.04 (장당)
 ```
 
 ---
